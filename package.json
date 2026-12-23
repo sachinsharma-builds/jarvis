@@ -1,0 +1,12 @@
+{
+  "name": "jarvis",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": { "jarvis": "./jarvis.mjs" },
+  "scripts": {
+    "chat": "node jarvis.mjs chat",
+    "voice": "node jarvis.mjs voice",
+    "setup": "bash scripts/setup.sh"
+  }
+}

@@ -1,0 +1,15 @@
+# big stuff that should never be committed
+models/
+.venv/
+bin/
+
+# python
+__pycache__/
+*.pyc
+
+# audio/lists
+*.wav
+*.aiff
+
+# macOS
+.DS_Store
