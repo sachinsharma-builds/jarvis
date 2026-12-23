@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 import * as readline from 'node:readline/promises';
+import { EventEmitter } from 'node:events';
 import { CONFIG, SYSTEM_PROMPT } from './lib/config.mjs';
 import { ask } from './lib/brain.mjs';
 import { addMessage, getFacts, getRecentMessages } from './lib/memory.mjs';
-import { startRecording, stopRecording, transcribe, speak, startWakeListener, WAKE_RECORD_MS } from './lib/voice.mjs';
+import { startRecording, stopRecording, transcribe, speak, startWakeListener, recordedSpeechDetected, WAKE_RECORD_MS } from './lib/voice.mjs';
 
 const HELP = `jarvis — local AI assistant (chat / voice)
 
@@ -100,21 +101,30 @@ async function wakeLoop() {
   const onWake = async () => {
     if (busy) return;
     busy = true;
-    console.log('Heard the wake word - listening…');
     try {
-      startRecording();                              // record the command
-      await new Promise((r) => setTimeout(r, WAKE_RECORD_MS));
-      stopRecording();
-      await new Promise((r) => setTimeout(r, 400));   // let the WAV finish
-      const transcript = (await transcribe()).trim();
-      if (transcript) {
+      // Keep the conversation going after the first command: listen for
+      // follow-ups without the wake word, until the user stays silent.
+      let attempt = 0;
+      while (true) {
+        attempt += 1;
+        console.log(attempt === 1
+          ? 'Heard the wake word - listening…'
+          : 'Listening for a follow-up… (stay silent to stop)');
+        startRecording();                              // record the command
+        await new Promise((r) => setTimeout(r, WAKE_RECORD_MS));
+        stopRecording();
+        await new Promise((r) => setTimeout(r, 400));   // let the WAV finish
+        if (!recordedSpeechDetected()) {
+          if (attempt > 1) console.log('(no follow-up heard - say "hey jarvis" to talk again)');
+          break;                                       // silence -> back to wake word
+        }
+        const transcript = (await transcribe()).trim();
+        if (!transcript) break;
         console.log(`You: ${transcript}`);
         const reply = await handleUser(transcript);
         console.log(`Jarvis: ${reply}`);
         await speak(reply);                            // wait until it finishes talking
-        await new Promise((r) => setTimeout(r, 500));   // small gap before the next wake word
-      } else {
-        console.log('(nothing heard)');
+        await new Promise((r) => setTimeout(r, 500));   // small gap before listening again
       }
     } catch (e) {
       console.log(`error: ${e.message}`);
@@ -125,18 +135,25 @@ async function wakeLoop() {
   // (Re)start the listener; if it dies, bring it back automatically.
   const attach = () => {
     if (stopped) return;
-    listener = startWakeListener();
-    if (!listener) {
-      console.log('Wake listener not available (need whisper-stream). Use "voice" mode instead.');
-      stopped = true;
-      return;
+    if (process.env.JARVIS_FAKE_WAKE === '1') {
+      // dev aid: pretend the wake word was heard after 1 second
+      listener = new EventEmitter();
+      listener.kill = () => {};
+      setTimeout(() => listener.emit('wake'), 1000);
+    } else {
+      listener = startWakeListener();
+      if (!listener) {
+        console.log('Wake listener not available (need whisper-stream). Use "voice" mode instead.');
+        stopped = true;
+        return;
+      }
+      listener.on('close', () => {
+        if (stopped) return;
+        console.log('Wake listener stopped - restarting in 1s…');
+        setTimeout(attach, 1000);
+      });
     }
     listener.on('wake', onWake);
-    listener.on('close', () => {
-      if (stopped) return;
-      console.log('Wake listener stopped - restarting in 1s…');
-      setTimeout(attach, 1000);
-    });
   };
   attach();
 

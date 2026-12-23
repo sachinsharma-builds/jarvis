@@ -43,6 +43,13 @@ when installed in `~/jarvis/.venv`, otherwise the macOS `say` voice.
 | `list_apps` | Installed macOS apps |
 | `open_app` | Open an app by name |
 | `open_url` | Open a web page in the browser |
+| `list_open_apps` / `focus_app` / `quit_app` | See, focus or quit running apps |
+| `browser_tabs` | List / open / switch / close browser tabs |
+| `type_text` | Type text into the active app |
+| `run_applescript` | Run arbitrary AppleScript (powerful escape hatch) |
+| `press_keys` | Press shortcuts/keys in the active app (`cmd+f`, `enter`, `tab`…) |
+| `click_at` | Click at screen coordinates |
+| `read_screen` | Read the text on screen (screenshot + OCR with positions) |
 | `get_clipboard` / `set_clipboard` | Read / write the clipboard |
 | `set_volume` | Set volume 0–100 |
 | `search_files` | Find files by name (Spotlight) |
@@ -77,6 +84,15 @@ printf 'what time is it?\n' | JARVIS_BASE=http://127.0.0.1:<port> node ~/jarvis/
 ```
 
 The mock returns a `get_time` tool call for "…what time…" and a `remember` tool call for "…boss…".
+
+## Permissions (macOS)
+
+- **Camera / Microphone** - for the webcam and the mic helper.
+- **Accessibility** (System Settings > Privacy & Security > Accessibility) - for
+  `press_keys`, `click_at`, `type_text` and other UI scripting.
+- **Screen Recording** - for `read_screen` (screenshot + OCR).
+- **Automation** - macOS will prompt the first time Jarvis controls an app
+  (Brave, Safari, Notes, System Events...). Allow it.
 
 ## Next steps
 
